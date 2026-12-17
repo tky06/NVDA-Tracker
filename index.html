@@ -273,10 +273,15 @@
             <input id="input-fee" type="number" step="0.01" min="0" value="0" required
               class="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
           </div>
-          <div>
+          <div class="flex items-center gap-2">
             <button type="submit"
-              class="w-full px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors whitespace-nowrap">
               Add Row
+            </button>
+            <button type="button" id="btn-hard-save" title="Save current orders as the permanent Reset baseline (and download backup)"
+              class="px-3 py-2 rounded-xl bg-nvda-500 hover:bg-nvda-600 text-white text-sm font-semibold transition-colors whitespace-nowrap flex items-center gap-1 shadow-sm">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              Hard Save
             </button>
           </div>
         </form>
@@ -299,6 +304,11 @@
               <i data-lucide="shield-check" class="w-3.5 h-3.5 text-nvda-600"></i>
               Remove Duplicates
             </button>
+            <label class="px-2.5 py-1.5 text-xs font-medium border border-slate-300 hover:bg-slate-50 rounded-lg text-slate-700 flex items-center gap-1 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-500"></i>
+              Import Backup
+              <input id="input-import-json" type="file" accept=".json" class="hidden" />
+            </label>
             <button id="btn-copy-excel" class="px-3 py-1.5 text-xs font-semibold bg-nvda-500 hover:bg-nvda-600 text-white rounded-lg flex items-center gap-1">
               <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i>
               Copy TSV for Excel
@@ -906,6 +916,7 @@
 
   <script>
     const STORAGE_KEY = 'nvda_tracker_orders_v3';
+    const HARD_SAVE_KEY = 'nvda_tracker_hardsave_v1';
 
     let orders = [];
     let filterType = 'ALL';
@@ -956,6 +967,19 @@
       { id: 'n39', date: '16/12/2026', time: '21:47:56 ET', order: 'SELL', qty: 2.0, price: 130.0, fee: 1.57 }
     ];
 
+    function getBaselineOrders() {
+      try {
+        const raw = localStorage.getItem(HARD_SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return SAMPLE_ORDERS;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -967,7 +991,7 @@
           }
         }
       } catch (e) {}
-      orders = SAMPLE_ORDERS.map(o => ({ ...o }));
+      orders = getBaselineOrders().map(o => ({ ...o }));
     }
 
     function saveState() {
@@ -976,6 +1000,25 @@
       } catch (e) {
         // Ignore storage errors in restricted environments
       }
+    }
+
+    function hardSaveOrders() {
+      try {
+        localStorage.setItem(HARD_SAVE_KEY, JSON.stringify(orders));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      } catch (e) {}
+      // Also trigger a downloadable JSON backup file
+      try {
+        const blob = new Blob([JSON.stringify(orders, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `nvda_orders_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {}
     }
 
     function showToast(msg, type = 'success') {
@@ -1376,10 +1419,39 @@
     document.getElementById('btn-copy-excel-top').addEventListener('click', exportTSV);
 
     document.getElementById('btn-load-sample').addEventListener('click', () => {
-      orders = SAMPLE_ORDERS.map(o => ({ ...o }));
+      const base = getBaselineOrders();
+      orders = base.map(o => ({ ...o }));
       saveState();
       render();
-      showToast('Reset to your 39 verified NVDA orders');
+      showToast(`Reset to your ${base.length} hard-saved orders`);
+    });
+
+    // Hard Save button beside Add Row
+    document.getElementById('btn-hard-save').addEventListener('click', () => {
+      const dateVal = document.getElementById('input-date').value.trim();
+      const qtyVal = parseFloat(document.getElementById('input-qty').value);
+      const priceVal = parseFloat(document.getElementById('input-price').value);
+      const feeVal = parseFloat(document.getElementById('input-fee').value) || 0;
+      const orderVal = document.getElementById('input-order').value;
+
+      let addedNew = false;
+      if (dateVal && isFinite(qtyVal) && qtyVal > 0 && isFinite(priceVal) && priceVal >= 0) {
+        orders.push({
+          id: 'o_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: dateVal, order: orderVal, qty: qtyVal, price: priceVal, fee: feeVal
+        });
+        addedNew = true;
+        document.getElementById('order-form').reset();
+        document.getElementById('input-fee').value = '0';
+      }
+
+      hardSaveOrders();
+      render();
+      showToast(
+        addedNew
+          ? `Added & hard-saved ${orders.length} orders (backup downloaded)`
+          : `Hard-saved ${orders.length} orders as Reset baseline (backup downloaded)`
+      );
     });
 
     document.getElementById('btn-dedupe').addEventListener('click', () => {
@@ -1740,6 +1812,29 @@
     // Also keep Allocation updated when price or FX changes in top bar
     document.getElementById('sim-price').addEventListener('input', () => updateAllocation(computeMetrics()));
     document.getElementById('sim-fx').addEventListener('input', () => updateAllocation(computeMetrics()));
+
+    document.getElementById('input-import-json').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed)) throw new Error('Invalid backup format');
+          orders = parsed;
+          try {
+            localStorage.setItem(HARD_SAVE_KEY, JSON.stringify(orders));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+          } catch (err) {}
+          render();
+          showToast(`Restored & hard-saved ${orders.length} orders from backup`);
+        } catch (err) {
+          showToast('Invalid JSON backup file', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
 
     // Init
     loadState();
