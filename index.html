@@ -4,12 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NVDA Tracker — Stock Order &amp; Breakeven Dashboard</title>
+  <link rel="icon" type="image/jpeg" href="data:image/jpeg;base64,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" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://s3.tradingview.com/tv.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -51,9 +53,7 @@
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-nvda-500 text-white flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0">
-          NV
-        </div>
+        <img src="data:image/jpeg;base64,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" alt="NVDA Logo" class="w-9 h-9 rounded-xl object-cover shadow-sm shrink-0 ring-2 ring-nvda-500/40" />
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">NVDA Tracker</h1>
@@ -95,12 +95,12 @@
           <i data-lucide="layers" class="w-5 h-5"></i>
         </div>
         <div>
-          <p class="text-sm font-semibold text-white">39 verified NVDA orders loaded (22/5/2026 – 16/12/2026)</p>
+          <p class="text-sm font-semibold text-white">40 verified NVDA orders loaded (22/5/2026 – 17/12/2026)</p>
           <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">
-            Synced from Moomoo CSV (exact fill prices &amp; all broker fees): <span class="text-white font-semibold tabular-nums">81.0213</span> bought ·
-            <span class="text-white font-semibold tabular-nums">30</span> sold ·
-            <span class="text-white font-semibold tabular-nums">51.0213</span> net ·
-            <span class="text-nvda-500 font-semibold tabular-nums">$66.98</span> total fees. (Pre-May 22 trades excluded.)
+            Synced from Moomoo CSV (incl. 17/12 5-share sell @ $135): <span class="text-white font-semibold tabular-nums">81.0213</span> bought ·
+            <span class="text-white font-semibold tabular-nums">35</span> sold ·
+            <span class="text-white font-semibold tabular-nums">46.0213</span> net ·
+            <span class="text-nvda-500 font-semibold tabular-nums">$68.92</span> total fees. (Pre-May 22 excluded.)
           </p>
         </div>
       </div>
@@ -175,12 +175,16 @@
           </div>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-sm font-bold text-slate-900">NVDA Current Price &amp; Position P/L</h2>
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+              <h2 class="text-sm font-bold text-slate-900">NVDA Live Price &amp; Position P/L</h2>
+              <span id="live-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
                 Snapshot: $130.21 (+9.22%)
               </span>
+              <button type="button" id="btn-refresh-quote" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors" title="Fetch live NVDA price & USD/MYR rate">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                Refresh
+              </button>
             </div>
-            <p class="text-xs text-slate-500">Auto-loaded latest NVDA quote (editable to test any target price)</p>
+            <p id="live-subtitle" class="text-xs text-slate-500">Click Refresh on Vercel for live NVDA &amp; USD/MYR quotes (or edit manually)</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-3 sm:gap-4">
@@ -207,6 +211,31 @@
             <div class="text-[11px] font-medium text-slate-400 uppercase">Account P/L (MYR)</div>
             <div id="sim-pnl-myr" class="text-sm font-bold text-slate-900 tabular-nums">—</div>
           </div>
+        </div>
+      </div>
+
+      <!-- TradingView Candlestick Chart (Daily/Weekly + EMA 13/26/200 toggles) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="candlestick-chart" class="w-4 h-4 text-nvda-600"></i>
+              NVDA Live Chart (TradingView)
+            </h2>
+            <p class="text-xs text-slate-500">Toggle Daily/Weekly candles and EMA 13, 26 &amp; 200 indicators</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-lg mr-1">
+              <button type="button" id="tv-tf-d" class="tv-tf-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition-colors" data-tf="D">Daily</button>
+              <button type="button" id="tv-tf-w" class="tv-tf-btn px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-tf="W">Weekly</button>
+            </div>
+            <button type="button" id="tv-ema-13" class="tv-ema-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-orange-300 bg-orange-50 text-orange-700 transition-colors" data-len="13">EMA 13</button>
+            <button type="button" id="tv-ema-26" class="tv-ema-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-blue-300 bg-blue-50 text-blue-700 transition-colors" data-len="26">EMA 26</button>
+            <button type="button" id="tv-ema-200" class="tv-ema-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-red-300 bg-red-50 text-red-700 transition-colors" data-len="200">EMA 200</button>
+          </div>
+        </div>
+        <div id="tv-chart-wrapper" class="relative w-full h-[380px] rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+          <div id="tv-chart-container" class="w-full h-full"></div>
         </div>
       </div>
 
@@ -921,8 +950,8 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
-    const STORAGE_KEY = 'nvda_tracker_orders_v3';
-    const HARD_SAVE_KEY = 'nvda_tracker_hardsave_v1';
+    const STORAGE_KEY = 'nvda_tracker_orders_v4';
+    const HARD_SAVE_KEY = 'nvda_tracker_hardsave_v2';
 
     let orders = [];
     let filterType = 'ALL';
@@ -970,7 +999,8 @@
       { id: 'n36', date: '7/12/2026', time: '11:52:55 ET', order: 'BUY', qty: 2.0, price: 130.0, fee: 1.56 },
       { id: 'n37', date: '16/12/2026', time: '09:35:27 ET', order: 'SELL', qty: 4.0, price: 125.0, fee: 1.88 },
       { id: 'n38', date: '16/12/2026', time: '12:22:44 ET', order: 'SELL', qty: 12.0, price: 120.5, fee: 3.16 },
-      { id: 'n39', date: '16/12/2026', time: '21:47:56 ET', order: 'SELL', qty: 2.0, price: 130.0, fee: 1.57 }
+      { id: 'n39', date: '16/12/2026', time: '21:47:56 ET', order: 'SELL', qty: 2.0, price: 130.0, fee: 1.57 },
+      { id: 'n40', date: '16/12/2026', time: '21:48:10 ET', order: 'SELL', qty: 5.0, price: 135.0, fee: 1.94 }
     ];
 
     function getBaselineOrders() {
@@ -1902,10 +1932,127 @@
       e.target.value = '';
     });
 
+    // Live Quote Refresh (calls Vercel serverless /api/quote when hosted on Vercel)
+    async function refreshLiveQuote(silent = false) {
+      const btn = document.getElementById('btn-refresh-quote');
+      const badge = document.getElementById('live-badge');
+      const sub = document.getElementById('live-subtitle');
+      if (btn) btn.classList.add('opacity-60');
+      try {
+        const res = await fetch('/api/quote', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Quote endpoint unavailable');
+        const data = await res.json();
+        if (!isFinite(data.price)) throw new Error('Invalid quote');
+
+        document.getElementById('sim-price').value = Number(data.price).toFixed(2);
+        if (isFinite(data.fx) && data.fx > 0) {
+          document.getElementById('sim-fx').value = Number(data.fx).toFixed(2);
+        }
+
+        const pct = isFinite(data.changePct) ? data.changePct : 0;
+        const sign = pct >= 0 ? '+' : '';
+        badge.textContent = `Live: $${Number(data.price).toFixed(2)} (${sign}${pct.toFixed(2)}%)`;
+        badge.className = `inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border tabular-nums ${
+          pct >= 0
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-rose-50 text-rose-700 border-rose-200'
+        }`;
+
+        const nowStr = new Date().toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' });
+        sub.textContent = `Updated live at ${nowStr} · USD/MYR ${Number(data.fx || 4.18).toFixed(2)} (editable to test targets)`;
+
+        const m = computeMetrics();
+        updateSimulator(m);
+        updateScenarios(m);
+        updateAllocation(m);
+        if (!silent) showToast(`Live NVDA quote updated: $${Number(data.price).toFixed(2)}`);
+      } catch (e) {
+        if (!silent) {
+          showToast('Live fetch needs Vercel deployment (/api/quote) — using editable snapshot', 'error');
+        }
+      } finally {
+        if (btn) btn.classList.remove('opacity-60');
+      }
+    }
+
+    document.getElementById('btn-refresh-quote').addEventListener('click', () => refreshLiveQuote(false));
+
+    // TradingView Candlestick Chart (official tv.js widget — zero backend needed)
+    let tvInterval = 'D';
+    let tvEmas = { 13: true, 26: true, 200: true };
+
+    function renderTradingViewChart() {
+      const container = document.getElementById('tv-chart-container');
+      if (!container) return;
+      if (typeof TradingView === 'undefined' || !TradingView.widget) {
+        container.innerHTML = '<div class="w-full h-full flex items-center justify-center text-xs text-slate-400 p-4 text-center">TradingView chart loads when opened in a browser with internet access.</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      const studies = [];
+      if (tvEmas[13]) studies.push({ id: 'MAExp@tv-basicstudies', inputs: { length: 13 } });
+      if (tvEmas[26]) studies.push({ id: 'MAExp@tv-basicstudies', inputs: { length: 26 } });
+      if (tvEmas[200]) studies.push({ id: 'MAExp@tv-basicstudies', inputs: { length: 200 } });
+
+      new TradingView.widget({
+        autosize: true,
+        symbol: 'NASDAQ:NVDA',
+        interval: tvInterval,
+        timezone: 'Asia/Kuala_Lumpur',
+        theme: 'light',
+        style: '1',
+        locale: 'en',
+        toolbar_bg: '#f8fafc',
+        enable_publishing: false,
+        hide_side_toolbar: true,
+        allow_symbol_change: false,
+        container_id: 'tv-chart-container',
+        studies
+      });
+    }
+
+    document.querySelectorAll('.tv-tf-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tvInterval = btn.dataset.tf;
+        document.querySelectorAll('.tv-tf-btn').forEach(b => {
+          const active = b.dataset.tf === tvInterval;
+          b.classList.toggle('bg-slate-900', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('text-slate-600', !active);
+        });
+        renderTradingViewChart();
+      });
+    });
+
+    const EMA_STYLE_MAP = {
+      13: ['border-orange-300', 'bg-orange-50', 'text-orange-700'],
+      26: ['border-blue-300', 'bg-blue-50', 'text-blue-700'],
+      200: ['border-red-300', 'bg-red-50', 'text-red-700']
+    };
+
+    document.querySelectorAll('.tv-ema-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const len = Number(btn.dataset.len);
+        tvEmas[len] = !tvEmas[len];
+        const cls = EMA_STYLE_MAP[len];
+        if (tvEmas[len]) {
+          btn.classList.add(...cls);
+          btn.classList.remove('border-slate-200', 'bg-white', 'text-slate-400');
+        } else {
+          btn.classList.remove(...cls);
+          btn.classList.add('border-slate-200', 'bg-white', 'text-slate-400');
+        }
+        renderTradingViewChart();
+      });
+    });
+
     // Init
     setTodayDate();
     loadState();
     render();
+    renderTradingViewChart();
+    refreshLiveQuote(true);
   </script>
 </body>
 </html>
