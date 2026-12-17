@@ -246,9 +246,12 @@
         </div>
         <form id="order-form" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
           <div>
-            <label for="input-date" class="block text-xs font-medium text-slate-600 mb-1">Date (DD/MM/YYYY)</label>
-            <input id="input-date" type="text" placeholder="22/5/2026" required
-              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+            <div class="flex items-center justify-between mb-1">
+              <label for="input-date" class="text-xs font-medium text-slate-600">Date</label>
+              <button type="button" id="btn-date-today" class="text-[11px] font-semibold text-nvda-700 hover:underline">Today</button>
+            </div>
+            <input id="input-date" type="date" required
+              class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-nvda-500" />
           </div>
           <div>
             <label for="input-order" class="block text-xs font-medium text-slate-600 mb-1">Order</label>
@@ -269,8 +272,11 @@
               class="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
           </div>
           <div>
-            <label for="input-fee" class="block text-xs font-medium text-slate-600 mb-1">Broker Fee ($)</label>
-            <input id="input-fee" type="number" step="0.01" min="0" value="0" required
+            <div class="flex items-center justify-between mb-1">
+              <label for="input-fee" class="text-xs font-medium text-slate-600">Broker Fee ($)</label>
+              <button type="button" id="btn-fee-auto" class="text-[11px] font-semibold text-nvda-700 hover:underline" title="Auto-estimate Moomoo MY fee">Auto</button>
+            </div>
+            <input id="input-fee" type="number" step="0.01" min="0" value="0.00" placeholder="Auto" required
               class="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
           </div>
           <div class="flex items-center gap-2">
@@ -1369,9 +1375,65 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
+    let feeManuallyEdited = false;
+
+    function isoToDMY(iso) {
+      if (!iso || !iso.includes('-')) return iso;
+      const [y, m, d] = iso.split('-');
+      return `${parseInt(d, 10)}/${parseInt(m, 10)}/${y}`;
+    }
+
+    function setTodayDate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      document.getElementById('input-date').value = `${yyyy}-${mm}-${dd}`;
+    }
+
+    function estimateMoomooFee(side, qty, price) {
+      if (!isFinite(qty) || qty <= 0 || !isFinite(price) || price <= 0) return 0;
+      const amt = qty * price;
+      const fx = parseFloat(document.getElementById('sim-fx').value) || 4.18;
+      const comm = Math.round(amt * 0.0003 * 100) / 100;
+      const platform = 0.99;
+      const settlement = Math.round(qty * 0.003 * 100) / 100;
+      // Malaysia Stamp Duty: RM1 per RM1,000 (rounded up to nearest RM), converted to USD
+      const stampRm = Math.ceil((amt * fx) / 1000);
+      const stampUsd = Math.round((stampRm / fx) * 100) / 100;
+      // SEC Fee on SELL orders only
+      const sec = side === 'SELL' ? Math.max(0.01, Math.round(amt * 0.0000206 * 100) / 100) : 0;
+      return Math.round((comm + platform + settlement + stampUsd + sec) * 100) / 100;
+    }
+
+    function autoCalcFee(force = false) {
+      if (feeManuallyEdited && !force) return;
+      const side = document.getElementById('input-order').value;
+      const qty = parseFloat(document.getElementById('input-qty').value);
+      const price = parseFloat(document.getElementById('input-price').value);
+      if (isFinite(qty) && qty > 0 && isFinite(price) && price > 0) {
+        document.getElementById('input-fee').value = estimateMoomooFee(side, qty, price).toFixed(2);
+      }
+    }
+
+    document.getElementById('btn-date-today').addEventListener('click', setTodayDate);
+    document.getElementById('btn-fee-auto').addEventListener('click', () => {
+      feeManuallyEdited = false;
+      autoCalcFee(true);
+      showToast('Fee auto-calculated (Moomoo MY estimate)');
+    });
+    document.getElementById('input-fee').addEventListener('input', () => {
+      feeManuallyEdited = true;
+    });
+    ['input-order', 'input-qty', 'input-price'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => autoCalcFee(false));
+      document.getElementById(id).addEventListener('change', () => autoCalcFee(false));
+    });
+
     document.getElementById('order-form').addEventListener('submit', e => {
       e.preventDefault();
-      const date = document.getElementById('input-date').value.trim();
+      const dateRaw = document.getElementById('input-date').value.trim();
+      const date = isoToDMY(dateRaw);
       const order = document.getElementById('input-order').value;
       const qty = parseFloat(document.getElementById('input-qty').value);
       const price = parseFloat(document.getElementById('input-price').value);
@@ -1389,7 +1451,9 @@
       saveState();
       render();
       e.target.reset();
-      document.getElementById('input-fee').value = '0';
+      setTodayDate();
+      feeManuallyEdited = false;
+      document.getElementById('input-fee').value = '0.00';
       showToast(`Added ${order} order for ${fmtNum(qty, 4)} NVDA`);
     });
 
@@ -1428,7 +1492,7 @@
 
     // Hard Save button beside Add Row
     document.getElementById('btn-hard-save').addEventListener('click', () => {
-      const dateVal = document.getElementById('input-date').value.trim();
+      const dateVal = isoToDMY(document.getElementById('input-date').value.trim());
       const qtyVal = parseFloat(document.getElementById('input-qty').value);
       const priceVal = parseFloat(document.getElementById('input-price').value);
       const feeVal = parseFloat(document.getElementById('input-fee').value) || 0;
@@ -1442,7 +1506,9 @@
         });
         addedNew = true;
         document.getElementById('order-form').reset();
-        document.getElementById('input-fee').value = '0';
+        setTodayDate();
+        feeManuallyEdited = false;
+        document.getElementById('input-fee').value = '0.00';
       }
 
       hardSaveOrders();
@@ -1837,6 +1903,7 @@
     });
 
     // Init
+    setTodayDate();
     loadState();
     render();
   </script>
