@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NVDA Tracker — Stock Order &amp; Breakeven Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            nvda: {
+              50: '#f4fae8',
+              100: '#e6f4cd',
+              500: '#76b900',
+              600: '#5e9600',
+              700: '#497300',
+              900: '#213500'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .toast-enter {
+      animation: slideUp 0.2s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-nvda-500 text-white flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0">
+          NV
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">NVDA Tracker</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-nvda-100 text-nvda-700">
+              NASDAQ: NVDA
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Breakeven Cost Basis &amp; Excel-Synced Order Ledger</p>
+        </div>
+      </div>
+
+      <!-- View Switcher -->
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl shrink-0" aria-label="Dashboard sections">
+        <button id="tab-dashboard" class="tab-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors" data-tab="dashboard">
+          Dashboard
+        </button>
+        <button id="tab-scenarios" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors" data-tab="scenarios">
+          Scenarios
+        </button>
+        <button id="tab-allocation" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors" data-tab="allocation">
+          Allocation
+        </button>
+        <button id="tab-formulas" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors" data-tab="formulas">
+          Excel Formulas
+        </button>
+        <button id="tab-import" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors" data-tab="import">
+          Bulk Paste
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Reference Banner (from user's Excel setup) -->
+    <div id="status-banner" class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-nvda-500/20 text-nvda-500 flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="layers" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="text-sm font-semibold text-white">39 verified NVDA orders loaded (22/5/2026 – 16/12/2026)</p>
+          <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">
+            Synced from Moomoo CSV (exact fill prices &amp; all broker fees): <span class="text-white font-semibold tabular-nums">81.0213</span> bought ·
+            <span class="text-white font-semibold tabular-nums">30</span> sold ·
+            <span class="text-white font-semibold tabular-nums">51.0213</span> net ·
+            <span class="text-nvda-500 font-semibold tabular-nums">$66.98</span> total fees. (Pre-May 22 trades excluded.)
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-load-sample" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors flex items-center gap-1.5">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          Reset Orders
+        </button>
+        <button id="btn-copy-excel-top" class="px-3 py-2 rounded-xl bg-nvda-500 hover:bg-nvda-600 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          Copy for Excel
+        </button>
+      </div>
+    </div>
+
+    <!-- SECTION 1: DASHBOARD VIEW -->
+    <section id="view-dashboard" class="space-y-6 scroll-mt-20">
+
+      <!-- KPI Cards (Exact match to Excel summary row) -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Bought Shares</span>
+            <span class="text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded font-semibold">BUY</span>
+          </div>
+          <div id="kpi-bought" class="mt-2 text-xl sm:text-2xl font-bold text-rose-600 tabular-nums">0.0000</div>
+          <div id="kpi-bought-count" class="mt-1 text-xs text-slate-400">0 buy orders</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Sold Shares</span>
+            <span class="text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded font-semibold">SELL</span>
+          </div>
+          <div id="kpi-sold" class="mt-2 text-xl sm:text-2xl font-bold text-emerald-600 tabular-nums">0.0000</div>
+          <div id="kpi-sold-count" class="mt-1 text-xs text-slate-400">0 sell orders</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Net Shares</span>
+            <i data-lucide="briefcase" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <div id="kpi-net" class="mt-2 text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">0.0000</div>
+          <div class="mt-1 text-xs text-slate-400">Remaining position</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border-2 border-nvda-500/40 p-4 shadow-sm bg-gradient-to-br from-white to-nvda-50/40">
+          <div class="flex items-center justify-between text-xs font-semibold text-nvda-700">
+            <span>Average Price</span>
+            <span class="text-[10px] uppercase tracking-wider bg-nvda-100 text-nvda-700 px-1.5 py-0.5 rounded">Breakeven</span>
+          </div>
+          <div id="kpi-avg" class="mt-2 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">$0.00</div>
+          <div id="kpi-buy-avg" class="mt-1 text-xs text-slate-500 tabular-nums">Buy avg: $0.00</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm col-span-2 lg:col-span-1">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Net Capital In</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <div id="kpi-net-cash" class="mt-2 text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">$0.00</div>
+          <div id="kpi-fees" class="mt-1 text-xs text-slate-400 tabular-nums">Fees paid: $0.00</div>
+        </div>
+      </div>
+
+      <!-- Live NVDA Price & Position P/L (USD) Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-nvda-50 text-nvda-700 flex items-center justify-center shrink-0">
+            <i data-lucide="activity" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm font-bold text-slate-900">NVDA Current Price &amp; Position P/L</h2>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                Snapshot: $130.21 (+9.22%)
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">Auto-loaded latest NVDA quote (editable to test any target price)</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+          <div class="flex items-center gap-1.5">
+            <label for="sim-price" class="text-xs font-medium text-slate-500">Price ($)</label>
+            <input id="sim-price" type="number" step="0.01" min="0" value="130.21"
+              class="w-24 px-2.5 py-1.5 text-sm font-bold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500 focus:border-nvda-500" />
+          </div>
+          <div class="flex items-center gap-1.5">
+            <label for="sim-fx" class="text-xs font-medium text-slate-500">USD/MYR</label>
+            <input id="sim-fx" type="number" step="0.01" min="0" value="4.18"
+              class="w-20 px-2.5 py-1.5 text-sm font-bold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500 focus:border-nvda-500" />
+          </div>
+          <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+          <div>
+            <div class="text-[11px] font-medium text-slate-400 uppercase">Market Value</div>
+            <div id="sim-value" class="text-sm font-bold text-slate-900 tabular-nums">—</div>
+          </div>
+          <div>
+            <div class="text-[11px] font-medium text-slate-400 uppercase">Account P/L (USD)</div>
+            <div id="sim-pnl" class="text-sm font-bold text-slate-900 tabular-nums">—</div>
+          </div>
+          <div>
+            <div class="text-[11px] font-medium text-slate-400 uppercase">Account P/L (MYR)</div>
+            <div id="sim-pnl-myr" class="text-sm font-bold text-slate-900 tabular-nums">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm lg:col-span-2">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Breakeven Average Price &amp; Net Shares</h2>
+              <p class="text-xs text-slate-500">Tracks how each BUY and SELL shifts your breakeven cost</p>
+            </div>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chart-timeline"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="mb-3">
+            <h2 class="text-sm font-bold text-slate-900">Cash Flow Breakdown</h2>
+            <p class="text-xs text-slate-500">Spent vs. Received vs. Net Capital</p>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chart-cashflow"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Single Order Form -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-nvda-600"></i>
+            Add Order
+          </h2>
+          <span class="text-xs text-slate-400">Auto-calculates Amount Spent / Received</span>
+        </div>
+        <form id="order-form" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
+          <div>
+            <label for="input-date" class="block text-xs font-medium text-slate-600 mb-1">Date (DD/MM/YYYY)</label>
+            <input id="input-date" type="text" placeholder="22/5/2026" required
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+          </div>
+          <div>
+            <label for="input-order" class="block text-xs font-medium text-slate-600 mb-1">Order</label>
+            <select id="input-order"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-nvda-500">
+              <option value="BUY">BUY</option>
+              <option value="SELL">SELL</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-qty" class="block text-xs font-medium text-slate-600 mb-1">Quantity</label>
+            <input id="input-qty" type="number" step="0.0001" min="0.0001" placeholder="10.0000" required
+              class="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+          </div>
+          <div>
+            <label for="input-price" class="block text-xs font-medium text-slate-600 mb-1">Price ($)</label>
+            <input id="input-price" type="number" step="0.0001" min="0" placeholder="175.50" required
+              class="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+          </div>
+          <div>
+            <label for="input-fee" class="block text-xs font-medium text-slate-600 mb-1">Broker Fee ($)</label>
+            <input id="input-fee" type="number" step="0.01" min="0" value="0" required
+              class="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+          </div>
+          <div>
+            <button type="submit"
+              class="w-full px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+              Add Row
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Order Ledger Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Order Ledger</h2>
+            <p class="text-xs text-slate-500">Columns match your Excel layout (A–H) for straight copy &amp; paste</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filter-type" class="px-2.5 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700">
+              <option value="ALL">All Orders</option>
+              <option value="BUY">BUY Only</option>
+              <option value="SELL">SELL Only</option>
+            </select>
+            <button id="btn-dedupe" class="px-2.5 py-1.5 text-xs font-medium border border-slate-300 hover:bg-slate-50 rounded-lg text-slate-700 flex items-center gap-1">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-nvda-600"></i>
+              Remove Duplicates
+            </button>
+            <button id="btn-copy-excel" class="px-3 py-1.5 text-xs font-semibold bg-nvda-500 hover:bg-nvda-600 text-white rounded-lg flex items-center gap-1">
+              <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i>
+              Copy TSV for Excel
+            </button>
+            <button id="btn-clear-all" class="px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Number</th>
+                <th class="py-3 px-4">Date</th>
+                <th class="py-3 px-4">Order</th>
+                <th class="py-3 px-4 text-right">Quantity</th>
+                <th class="py-3 px-4 text-right">Price</th>
+                <th class="py-3 px-4 text-right">Broker Fee</th>
+                <th class="py-3 px-4 text-right">Amount Spent</th>
+                <th class="py-3 px-4 text-right">Amount Received</th>
+                <th class="py-3 px-4 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1B: WHAT-IF SCENARIOS VIEW -->
+    <section id="view-scenarios" class="space-y-5 scroll-mt-20 pt-2">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h2 class="text-base font-extrabold text-slate-900 tracking-tight">What-If Scenarios &amp; Stress Tests</h2>
+        <span class="text-xs font-medium text-slate-500">Live calculations linked to your 39 orders</span>
+      </div>
+
+      <!-- Global Scenario Bar: Fee Drag Toggle -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <i data-lucide="sliders" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Global Fee Drag Toggle</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Compare your breakeven price and P/L with all Moomoo broker fees included vs. excluded.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="text-right">
+            <div class="text-[11px] font-medium text-slate-400 uppercase">Fee Impact / Share</div>
+            <div id="sc-fee-per-share" class="text-sm font-bold text-amber-600 tabular-nums">$0.00</div>
+          </div>
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer select-none">
+            <input id="sc-include-fees" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-nvda-600 focus:ring-nvda-500" />
+            <span class="text-xs font-semibold text-slate-800">Include Fees</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 3. Price & FX Stress-Test Slider -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="gauge" class="w-4 h-4 text-nvda-600"></i>
+              Price &amp; USD/MYR Stress-Test
+            </h2>
+            <p class="text-xs text-slate-500">Test market + Ringgit swings across your remaining position</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] font-medium text-slate-400 mr-1">FX:</span>
+            <button type="button" class="fx-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700" data-fx="4.00">4.00</button>
+            <button type="button" class="fx-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-nvda-500 bg-nvda-50 text-nvda-700" data-fx="4.18">4.18</button>
+            <button type="button" class="fx-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700" data-fx="4.50">4.50</button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-600">
+            <span>Target NVDA Price: <strong id="sc-stress-price-label" class="text-slate-900 tabular-nums">$130.21</strong></span>
+            <span>USD/MYR: <strong id="sc-stress-fx-label" class="text-slate-900 tabular-nums">4.18</strong></span>
+          </div>
+          <input id="sc-stress-slider" type="range" min="80" max="260" step="0.5" value="130.21"
+            class="w-full accent-lime-600 cursor-pointer" />
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button type="button" class="price-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700" data-price="100">$100</button>
+            <button type="button" class="price-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700" data-price="115">$115</button>
+            <button type="button" class="price-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700" data-price="130.21">Current ($130.21)</button>
+            <button type="button" class="price-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700" data-price="150">$150</button>
+            <button type="button" id="btn-preset-breakeven" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-nvda-500/40 bg-nvda-50 hover:bg-nvda-100 text-nvda-700">Breakeven</button>
+            <button type="button" class="price-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700" data-price="220">$220</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-medium text-slate-400 uppercase">Position Value</div>
+            <div id="sc-stress-val" class="mt-1 text-base font-bold text-slate-900 tabular-nums">$0.00</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-medium text-slate-400 uppercase">P/L (USD)</div>
+            <div id="sc-stress-pnl-usd" class="mt-1 text-base font-bold text-slate-900 tabular-nums">$0.00</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-medium text-slate-400 uppercase">P/L (MYR)</div>
+            <div id="sc-stress-pnl-myr" class="mt-1 text-base font-bold text-slate-900 tabular-nums">RM 0.00</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-medium text-slate-400 uppercase">Return %</div>
+            <div id="sc-stress-pct" class="mt-1 text-base font-bold text-slate-900 tabular-nums">0.00%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1 & 2: DCA Simulator + Partial Trim Tester -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- 1. Average-Down (DCA) Simulator -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="trending-down" class="w-4 h-4 text-rose-600"></i>
+              Average-Down (DCA) Simulator
+            </h2>
+            <p class="text-xs text-slate-500">Preview how a new buy shifts your breakeven price</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="sc-buy-qty" class="block text-[11px] font-medium text-slate-500 mb-1">Buy Shares</label>
+              <input id="sc-buy-qty" type="number" step="0.1" min="0" value="15"
+                class="w-full px-2.5 py-1.5 text-sm font-semibold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+            </div>
+            <div>
+              <label for="sc-buy-price" class="block text-[11px] font-medium text-slate-500 mb-1">Buy Price ($)</label>
+              <input id="sc-buy-price" type="number" step="0.01" min="0" value="120.00"
+                class="w-full px-2.5 py-1.5 text-sm font-semibold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+            </div>
+            <div>
+              <label for="sc-buy-fee" class="block text-[11px] font-medium text-slate-500 mb-1">Est. Fee ($)</label>
+              <input id="sc-buy-fee" type="number" step="0.01" min="0" value="3.50"
+                class="w-full px-2.5 py-1.5 text-sm font-semibold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div>
+              <div class="text-slate-400 font-medium">New Breakeven Avg</div>
+              <div id="sc-dca-new-avg" class="mt-0.5 text-base font-extrabold text-slate-900 tabular-nums">—</div>
+              <div id="sc-dca-delta" class="text-[11px] text-emerald-600 font-semibold tabular-nums">—</div>
+            </div>
+            <div>
+              <div class="text-slate-400 font-medium">New Net Shares</div>
+              <div id="sc-dca-new-shares" class="mt-0.5 text-base font-bold text-slate-900 tabular-nums">—</div>
+              <div id="sc-dca-cost" class="text-[11px] text-slate-500 tabular-nums">—</div>
+            </div>
+            <div class="col-span-2 pt-2 border-t border-slate-200 flex items-center justify-between">
+              <span class="text-slate-500">Rally needed from buy price to break even:</span>
+              <strong id="sc-dca-rally" class="text-slate-900 tabular-nums">—</strong>
+            </div>
+          </div>
+
+          <!-- Reverse Target Avg Calculator -->
+          <div class="pt-3 border-t border-slate-100 space-y-2">
+            <div class="text-xs font-bold text-slate-700">Reverse Calculator: Hit a Target Breakeven</div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="text-slate-500">To drop avg to</span>
+              <input id="sc-target-avg" type="number" step="0.5" min="1" value="150"
+                class="w-20 px-2 py-1 text-xs font-bold tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+              <span class="text-slate-500">at buy price</span>
+              <input id="sc-target-buy-price" type="number" step="0.5" min="1" value="120"
+                class="w-20 px-2 py-1 text-xs font-bold tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+            </div>
+            <div id="sc-reverse-result" class="text-xs font-medium text-slate-700 bg-nvda-50/70 border border-nvda-200 rounded-xl px-3 py-2">
+              —
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Partial Trim / Profit-Take Tester -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="scissors" class="w-4 h-4 text-emerald-600"></i>
+              Partial Trim / Sell Tester
+            </h2>
+            <p class="text-xs text-slate-500">See how selling shares shifts cash freed &amp; remaining breakeven</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="sc-sell-qty" class="block text-[11px] font-medium text-slate-500 mb-1">Sell Shares</label>
+              <input id="sc-sell-qty" type="number" step="0.1" min="0" value="10"
+                class="w-full px-2.5 py-1.5 text-sm font-semibold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+            </div>
+            <div>
+              <label for="sc-sell-price" class="block text-[11px] font-medium text-slate-500 mb-1">Sell Price ($)</label>
+              <input id="sc-sell-price" type="number" step="0.01" min="0" value="150.00"
+                class="w-full px-2.5 py-1.5 text-sm font-semibold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+            </div>
+            <div>
+              <label for="sc-sell-fee" class="block text-[11px] font-medium text-slate-500 mb-1">Est. Fee ($)</label>
+              <input id="sc-sell-fee" type="number" step="0.01" min="0" value="2.90"
+                class="w-full px-2.5 py-1.5 text-sm font-semibold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div>
+              <div class="text-slate-400 font-medium">Cash Freed (USD / MYR)</div>
+              <div id="sc-trim-cash-usd" class="mt-0.5 text-base font-bold text-emerald-600 tabular-nums">—</div>
+              <div id="sc-trim-cash-myr" class="text-[11px] text-slate-500 tabular-nums">—</div>
+            </div>
+            <div>
+              <div class="text-slate-400 font-medium">Remaining Shares</div>
+              <div id="sc-trim-rem-shares" class="mt-0.5 text-base font-bold text-slate-900 tabular-nums">—</div>
+              <div class="text-[11px] text-slate-500">After trim</div>
+            </div>
+            <div class="col-span-2 pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
+              <span class="text-slate-500">New breakeven on remaining shares:</span>
+              <div class="text-right">
+                <strong id="sc-trim-new-avg" class="text-sm text-slate-900 tabular-nums">—</strong>
+                <div id="sc-trim-delta" class="text-[11px] font-semibold tabular-nums">—</div>
+              </div>
+            </div>
+          </div>
+
+          <p id="sc-trim-note" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 leading-relaxed">
+            Selling below your breakeven pushes the remaining shares' breakeven price <strong>up</strong>; selling above pulls it <strong>down</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- 4. Order-Sizing & Fee Drag Efficiency -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="layers" class="w-4 h-4 text-amber-600"></i>
+              Order-Sizing Fee Comparison (2-Share vs. 10-Share Batches)
+            </h2>
+            <p class="text-xs text-slate-500">Why smaller trades carry a heavier % fee drag on Moomoo</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <label for="sc-size-price" class="text-slate-500 font-medium">Test Price ($)</label>
+            <input id="sc-size-price" type="number" step="1" min="1" value="130"
+              class="w-20 px-2.5 py-1 text-xs font-bold tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200">
+            <div class="font-bold text-rose-700">2-Share Order (~$1.56 fee)</div>
+            <div id="sc-size-2-pct" class="mt-1.5 text-lg font-extrabold text-rose-700 tabular-nums">—</div>
+            <div id="sc-size-2-note" class="mt-0.5 text-[11px] text-rose-800/80">Fee as % of trade value</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-nvda-50 border border-nvda-200">
+            <div class="font-bold text-nvda-900">10-Share Batch (~$3.14 fee)</div>
+            <div id="sc-size-10-pct" class="mt-1.5 text-lg font-extrabold text-nvda-700 tabular-nums">—</div>
+            <div id="sc-size-10-note" class="mt-0.5 text-[11px] text-nvda-900/80">Fee as % of trade value</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-800">Savings per 10 Shares</div>
+            <div id="sc-size-savings" class="mt-1.5 text-lg font-extrabold text-emerald-600 tabular-nums">—</div>
+            <div class="mt-0.5 text-[11px] text-slate-500">1 batch vs. five 2-share buys</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- SECTION 1C: ALLOCATION & TRIM PLANNER -->
+    <section id="view-allocation" class="space-y-5 scroll-mt-20 pt-2">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900 tracking-tight">Allocation &amp; Trim Planner (20% &rarr; 10% Target)</h2>
+          <p class="text-xs text-slate-500">Plan how many shares to trim to hit optimal portfolio sizing and your $150 (20% MoS) breakeven goal</p>
+        </div>
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+          20% MoS Target Avg: $150.00
+        </span>
+      </div>
+
+      <!-- Inputs Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label for="al-capital" class="block text-xs font-semibold text-slate-600 mb-1">Total Portfolio Capital (USD)</label>
+          <input id="al-capital" type="number" step="500" min="100" value="18000"
+            class="w-full px-3 py-2 text-sm font-bold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+          <div class="mt-1 text-[11px] text-slate-400">20% = <span id="al-cap-20" class="font-semibold text-slate-600">$3,600</span> &middot; 10% = <span id="al-cap-10" class="font-semibold text-slate-600">$1,800</span></div>
+        </div>
+        <div>
+          <label for="al-target-avg" class="block text-xs font-semibold text-slate-600 mb-1">Goal Breakeven Avg ($)</label>
+          <input id="al-target-avg" type="number" step="1" min="1" value="150"
+            class="w-full px-3 py-2 text-sm font-bold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+          <div class="mt-1 text-[11px] text-slate-400">Implied Intrinsic Value (20% MoS): <span id="al-intrinsic" class="font-semibold text-slate-600">$187.50</span></div>
+        </div>
+        <div>
+          <label for="al-trim-price" class="block text-xs font-semibold text-slate-600 mb-1">Simulated Trim Sell Price ($)</label>
+          <input id="al-trim-price" type="number" step="0.5" min="1" value="150"
+            class="w-full px-3 py-2 text-sm font-bold tabular-nums border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500" />
+          <div class="flex flex-wrap gap-1 mt-1.5">
+            <button type="button" class="trim-preset-btn px-2 py-0.5 rounded text-[11px] font-semibold border border-slate-200 hover:bg-slate-100 text-slate-600" data-price="130.21">$130.21</button>
+            <button type="button" class="trim-preset-btn px-2 py-0.5 rounded text-[11px] font-semibold border border-nvda-500/40 bg-nvda-50 text-nvda-700" data-price="150">$150</button>
+            <button type="button" id="btn-trim-be" class="px-2 py-0.5 rounded text-[11px] font-semibold border border-slate-200 hover:bg-slate-100 text-slate-600">BE</button>
+            <button type="button" class="trim-preset-btn px-2 py-0.5 rounded text-[11px] font-semibold border border-slate-200 hover:bg-slate-100 text-slate-600" data-price="187.50">$187.50</button>
+            <button type="button" class="trim-preset-btn px-2 py-0.5 rounded text-[11px] font-semibold border border-slate-200 hover:bg-slate-100 text-slate-600" data-price="210">$210</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Allocation Visual Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Your Current NVDA Allocation</h3>
+            <p class="text-xs text-slate-500">Compared against your 10% ideal and 20% max allocation caps</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs">
+            <div><span class="text-slate-400">By Market Value:</span> <strong id="al-cur-mkt-pct" class="text-rose-600 tabular-nums">—</strong></div>
+            <div><span class="text-slate-400">By Cost Basis:</span> <strong id="al-cur-cost-pct" class="text-slate-900 tabular-nums">—</strong></div>
+          </div>
+        </div>
+
+        <div class="relative h-6 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+          <!-- Cost basis bar -->
+          <div id="al-bar-cost" class="absolute inset-y-0 left-0 bg-slate-300/70 transition-all duration-300" style="width: 50%"></div>
+          <!-- Market value bar -->
+          <div id="al-bar-mkt" class="absolute inset-y-0 left-0 bg-nvda-500 transition-all duration-300" style="width: 37%"></div>
+          <!-- 10% target marker -->
+          <div class="absolute inset-y-0 w-0.5 bg-emerald-700 z-10" style="left: 10%" title="10% Ideal Target"></div>
+          <!-- 20% target marker -->
+          <div class="absolute inset-y-0 w-0.5 bg-amber-600 z-10" style="left: 20%" title="20% Trim Target"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-500">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-nvda-500 inline-block"></span> Market Value</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-300 inline-block"></span> Net Cash Invested</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-emerald-700 inline-block"></span> 10% Ideal</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-amber-600 inline-block"></span> 20% Cap</span>
+          </div>
+          <span id="al-overweight-badge" class="font-bold text-rose-600">—</span>
+        </div>
+      </div>
+
+      <!-- 20% vs 10% Target Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- 20% Target Card -->
+        <div class="bg-white rounded-2xl border border-amber-200 p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Step 1 &middot; Moderate Trim</span>
+              <h3 class="text-base font-extrabold text-slate-900">20% Allocation (<span id="al-20-dollar">$3,600</span>)</h3>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold border border-amber-200">20%</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div>
+              <div class="text-slate-400 font-medium">Shares to Sell</div>
+              <div id="al-20-sell" class="mt-0.5 text-lg font-extrabold text-rose-600 tabular-nums">—</div>
+              <div id="al-20-hold" class="text-[11px] text-slate-500 tabular-nums">—</div>
+            </div>
+            <div>
+              <div class="text-slate-400 font-medium">Cash Freed</div>
+              <div id="al-20-cash" class="mt-0.5 text-lg font-extrabold text-emerald-600 tabular-nums">—</div>
+              <div id="al-20-cash-myr" class="text-[11px] text-slate-500 tabular-nums">—</div>
+            </div>
+            <div class="col-span-2 pt-2 border-t border-slate-200 flex items-center justify-between">
+              <span class="text-slate-500">Remaining shares' breakeven:</span>
+              <strong id="al-20-rem-be" class="text-sm tabular-nums">—</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- 10% Ideal Target Card -->
+        <div class="bg-white rounded-2xl border-2 border-nvda-500/50 p-5 shadow-sm space-y-3 bg-gradient-to-br from-white to-nvda-50/30">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-nvda-700">Ideal Target &middot; Core Position</span>
+              <h3 class="text-base font-extrabold text-slate-900">10% Allocation (<span id="al-10-dollar">$1,800</span>)</h3>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-nvda-100 text-nvda-700 text-xs font-bold border border-nvda-200">10%</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-white/80 border border-slate-200 text-xs">
+            <div>
+              <div class="text-slate-400 font-medium">Shares to Sell</div>
+              <div id="al-10-sell" class="mt-0.5 text-lg font-extrabold text-rose-600 tabular-nums">—</div>
+              <div id="al-10-hold" class="text-[11px] text-slate-500 tabular-nums">—</div>
+            </div>
+            <div>
+              <div class="text-slate-400 font-medium">Cash Freed</div>
+              <div id="al-10-cash" class="mt-0.5 text-lg font-extrabold text-emerald-600 tabular-nums">—</div>
+              <div id="al-10-cash-myr" class="text-[11px] text-slate-500 tabular-nums">—</div>
+            </div>
+            <div class="col-span-2 pt-2 border-t border-slate-200 flex items-center justify-between">
+              <span class="text-slate-500">Remaining shares' breakeven:</span>
+              <strong id="al-10-rem-be" class="text-sm tabular-nums">—</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optimal Gameplan Solver -->
+      <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-nvda-500">
+            <i data-lucide="compass" class="w-4 h-4"></i>
+            Exact Trim Price Solver (10% Allocation + Goal Breakeven)
+          </div>
+          <p id="al-solver-text" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            Calculating optimal exit price...
+          </p>
+        </div>
+        <div class="shrink-0 bg-white/10 rounded-xl px-4 py-3 text-center">
+          <div class="text-[11px] text-slate-300 uppercase font-medium">Required Bounce Price</div>
+          <div id="al-solver-price" class="text-xl font-extrabold text-nvda-500 tabular-nums">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: EXCEL FORMULAS VIEW -->
+    <section id="view-formulas" class="space-y-5 scroll-mt-20">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900">100% Automated Excel Formulas &amp; Red/Green Formatting</h2>
+        <p class="text-xs sm:text-sm text-slate-600 mt-1">
+          Just enter <strong>Date (B)</strong>, <strong>Order (C)</strong>, <strong>Quantity (D)</strong>, <strong>Price (E)</strong>, and <strong>Broker Fee (F)</strong> starting in Row 5. Everything else calculates and colors automatically.
+        </p>
+
+        <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Summary Row Formulas -->
+          <div class="space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Top Summary Row (Row 2: C2 to K2)</h3>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">D2 — Bought Share</span>
+                <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline" data-formula='=SUMIF(C5:C1000,"BUY",D5:D1000)'>Copy</button>
+              </div>
+              <code class="block mt-1.5 text-xs bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-800 break-all">=SUMIF(C5:C1000,"BUY",D5:D1000)</code>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">E2 — Sold Share</span>
+                <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline" data-formula='=SUMIF(C5:C1000,"SELL",D5:D1000)'>Copy</button>
+              </div>
+              <code class="block mt-1.5 text-xs bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-800 break-all">=SUMIF(C5:C1000,"SELL",D5:D1000)</code>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">F2 — Net Share</span>
+                <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline" data-formula="=D2-E2">Copy</button>
+              </div>
+              <code class="block mt-1.5 text-xs bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-800">=D2-E2</code>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-nvda-50 border border-nvda-500/30">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-nvda-900">G2 — Average Price (Breakeven incl. Fees)</span>
+                <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline" data-formula="=IF(F2=0,0,(SUM(G5:G1000)-SUM(H5:H1000))/F2)">Copy</button>
+              </div>
+              <code class="block mt-1.5 text-xs bg-white px-2.5 py-1.5 rounded-lg border border-nvda-200 text-slate-900 break-all">=IF(F2=0,0,(SUM(G5:G1000)-SUM(H5:H1000))/F2)</code>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">H2 — Current NVDA Price (Live via Data &rarr; Stocks)</span>
+                <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline" data-formula="=C2.Price">Copy</button>
+              </div>
+              <code class="block mt-1.5 text-xs bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-800">=C2.Price</code>
+              <p class="text-[11px] text-slate-500 mt-1">Select cell C2 ("NVDA"), go to <strong>Data &rarr; Stocks</strong>, then use <code>=C2.Price</code> in H2.</p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">I2 — Market Value &nbsp;|&nbsp; J2 — Position P/L (USD) &nbsp;|&nbsp; K2 — P/L %</span>
+              </div>
+              <div class="mt-1.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                  <code class="text-xs text-slate-800">I2: =F2*H2</code>
+                  <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline shrink-0" data-formula="=F2*H2">Copy</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                  <code class="text-xs text-slate-800">J2: =IF(F2=0,0,(H2-G2)*F2)</code>
+                  <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline shrink-0" data-formula="=IF(F2=0,0,(H2-G2)*F2)">Copy</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                  <code class="text-xs text-slate-800">K2: =IF(OR(F2=0,G2=0),0,(H2-G2)/G2)</code>
+                  <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline shrink-0" data-formula="=IF(OR(F2=0,G2=0),0,(H2-G2)/G2)">Copy</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row-Level Formulas & Formatting -->
+          <div class="space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Order Table (Row 5, Drag Down to Row 1000)</h3>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">A5 — Auto Number</span>
+                <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline" data-formula='=IF(B5="","",ROW()-4)'>Copy</button>
+              </div>
+              <code class="block mt-1.5 text-xs bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-800 break-all">=IF(B5="","",ROW()-4)</code>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-rose-700">G5 — Amount Spent (Red on BUY)</span>
+                <button class="copy-formula-btn text-xs font-semibold text-rose-700 hover:underline" data-formula='=IF(UPPER(C5)="BUY",(D5*E5)+F5,"")'>Copy</button>
+              </div>
+              <code class="block mt-1.5 text-xs bg-white px-2.5 py-1.5 rounded-lg border border-rose-200 text-slate-800 break-all">=IF(UPPER(C5)="BUY",(D5*E5)+F5,"")</code>
+              <div class="mt-2 flex items-center justify-between gap-2 text-[11px] text-rose-800">
+                <span>Custom Format for G5:G1000: <code class="bg-white px-1.5 py-0.5 rounded border border-rose-200">[Red]$#,##0.00</code></span>
+                <button class="copy-formula-btn font-semibold underline shrink-0" data-formula="[Red]$#,##0.00">Copy</button>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-emerald-700">H5 — Amount Received (Green on SELL)</span>
+                <button class="copy-formula-btn text-xs font-semibold text-emerald-700 hover:underline" data-formula='=IF(UPPER(C5)="SELL",(D5*E5)-F5,"")'>Copy</button>
+              </div>
+              <code class="block mt-1.5 text-xs bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200 text-slate-800 break-all">=IF(UPPER(C5)="SELL",(D5*E5)-F5,"")</code>
+              <div class="mt-2 flex items-center justify-between gap-2 text-[11px] text-emerald-800">
+                <span>Custom Format for H5:H1000: <code class="bg-white px-1.5 py-0.5 rounded border border-emerald-200">[Color10]$#,##0.00</code></span>
+                <button class="copy-formula-btn font-semibold underline shrink-0" data-formula="[Color10]$#,##0.00">Copy</button>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">Auto Green/Red P/L Format (J2 &amp; K2)</span>
+              </div>
+              <div class="mt-1.5 space-y-1.5 text-[11px] text-slate-600">
+                <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                  <code>J2: [Color10]+$#,##0.00;[Red]-$#,##0.00;$0.00</code>
+                  <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline shrink-0" data-formula="[Color10]+$#,##0.00;[Red]-$#,##0.00;$0.00">Copy</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                  <code>K2: [Color10]+0.00%;[Red]-0.00%;0.00%</code>
+                  <button class="copy-formula-btn text-xs font-semibold text-nvda-700 hover:underline shrink-0" data-formula="[Color10]+0.00%;[Red]-0.00%;0.00%">Copy</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: BULK PASTE / IMPORT VIEW -->
+    <section id="view-import" class="space-y-4 scroll-mt-20">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900">Bulk Paste Orders (Excel / TSV / CSV)</h2>
+        <p class="text-xs sm:text-sm text-slate-600 mt-1">
+          Paste tab-separated or comma-separated rows in the format:
+          <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">Date, Order, Quantity, Price, Broker Fee</code>
+          (or with a leading row number). Overlapping duplicates are automatically skipped when deduplication is checked.
+        </p>
+
+        <textarea id="bulk-input" rows="8"
+          placeholder="22/5/2026	BUY	10	170.50	1.99&#10;29/5/2026	BUY	15.0213	172.00	2.15&#10;12/6/2026	SELL	5	185.00	1.99"
+          class="w-full mt-4 p-3.5 text-xs sm:text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-nvda-500"></textarea>
+
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input id="bulk-dedupe" type="checkbox" checked class="rounded border-slate-300 text-nvda-600 focus:ring-nvda-500" />
+            Skip duplicate orders (same Date, Order, Quantity, Price, Fee)
+          </label>
+          <div class="flex items-center gap-2">
+            <button id="btn-bulk-clear" class="px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">
+              Clear Box
+            </button>
+            <button id="btn-bulk-import" class="px-4 py-2 text-xs font-semibold bg-nvda-500 hover:bg-nvda-600 text-white rounded-xl shadow-sm">
+              Import Into Tracker
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Clear Confirmation Modal (In-page, no browser confirm()) -->
+  <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200">
+      <h3 class="text-base font-bold text-slate-900">Clear all orders?</h3>
+      <p class="text-xs text-slate-600 mt-1.5">This removes all rows currently loaded in your NVDA Tracker dashboard.</p>
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="modal-cancel" class="px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-xl">Cancel</button>
+        <button id="modal-confirm" class="px-3.5 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'nvda_tracker_orders_v3';
+
+    let orders = [];
+    let filterType = 'ALL';
+    let includeFees = true;
+    let timelineChart = null;
+    let cashflowChart = null;
+
+    // Verified deduplicated NVDA orders from Moomoo Order History (22/5/2026 - 16/12/2026)
+    const SAMPLE_ORDERS = [
+      { id: 'n1', date: '22/5/2026', time: '09:31:56 ET', order: 'BUY', qty: 1.0, price: 218.5, fee: 1.31 },
+      { id: 'n2', date: '29/5/2026', time: '12:47:01 ET', order: 'BUY', qty: 10.0, price: 216.91, fee: 3.94 },
+      { id: 'n3', date: '5/6/2026', time: '14:07:48 ET', order: 'BUY', qty: 3.0, price: 206.9, fee: 1.94 },
+      { id: 'n4', date: '5/6/2026', time: '14:16:17 ET', order: 'BUY', qty: 2.0, price: 201.0, fee: 1.61 },
+      { id: 'n5', date: '26/6/2026', time: '00:00:00 ET', order: 'BUY', qty: 0.01, price: 192.53, fee: 0.26 },
+      { id: 'n6', date: '27/7/2026', time: '12:50:24 ET', order: 'BUY', qty: 2.0, price: 196.5, fee: 1.61 },
+      { id: 'n7', date: '29/7/2026', time: '11:04:15 ET', order: 'BUY', qty: 3.0, price: 191.0, fee: 1.9 },
+      { id: 'n8', date: '12/8/2026', time: '12:28:01 ET', order: 'SELL', qty: 5.0, price: 229.0, fee: 2.62 },
+      { id: 'n9', date: '27/8/2026', time: '13:14:29 ET', order: 'SELL', qty: 1.0, price: 229.99, fee: 1.33 },
+      { id: 'n10', date: '30/9/2026', time: '12:00:00 ET', order: 'BUY', qty: 0.0113, price: 230.86, fee: 0.27 },
+      { id: 'n11', date: '13/10/2026', time: '09:35:46 ET', order: 'BUY', qty: 2.0, price: 220.0, fee: 1.49 },
+      { id: 'n12', date: '22/10/2026', time: '07:38:17 ET', order: 'BUY', qty: 3.0, price: 209.0, fee: 1.93 },
+      { id: 'n13', date: '22/10/2026', time: '11:13:43 ET', order: 'BUY', qty: 2.0, price: 212.5, fee: 1.62 },
+      { id: 'n14', date: '5/11/2026', time: '09:45:44 ET', order: 'BUY', qty: 3.0, price: 190.0, fee: 1.91 },
+      { id: 'n15', date: '5/11/2026', time: '11:15:41 ET', order: 'BUY', qty: 2.0, price: 151.0, fee: 1.58 },
+      { id: 'n16', date: '9/11/2026', time: '13:09:51 ET', order: 'BUY', qty: 2.0, price: 174.0, fee: 1.59 },
+      { id: 'n17', date: '10/11/2026', time: '09:31:03 ET', order: 'BUY', qty: 2.0, price: 169.72, fee: 1.59 },
+      { id: 'n18', date: '12/11/2026', time: '07:42:01 ET', order: 'BUY', qty: 2.0, price: 159.5, fee: 1.59 },
+      { id: 'n19', date: '12/11/2026', time: '09:02:23 ET', order: 'BUY', qty: 2.0, price: 150.0, fee: 1.58 },
+      { id: 'n20', date: '12/11/2026', time: '09:35:49 ET', order: 'BUY', qty: 2.0, price: 150.0, fee: 1.58 },
+      { id: 'n21', date: '12/11/2026', time: '09:40:31 ET', order: 'BUY', qty: 2.0, price: 143.54, fee: 1.58 },
+      { id: 'n22', date: '12/11/2026', time: '09:40:43 ET', order: 'BUY', qty: 2.0, price: 140.0, fee: 1.57 },
+      { id: 'n23', date: '12/11/2026', time: '09:53:26 ET', order: 'SELL', qty: 4.0, price: 165.0, fee: 1.95 },
+      { id: 'n24', date: '13/11/2026', time: '09:30:25 ET', order: 'SELL', qty: 2.0, price: 171.0, fee: 1.6 },
+      { id: 'n25', date: '13/11/2026', time: '10:58:11 ET', order: 'BUY', qty: 2.0, price: 155.0, fee: 1.58 },
+      { id: 'n26', date: '16/11/2026', time: '04:20:22 ET', order: 'BUY', qty: 2.0, price: 159.8974, fee: 1.59 },
+      { id: 'n27', date: '16/11/2026', time: '04:21:05 ET', order: 'BUY', qty: 2.0, price: 140.0, fee: 1.57 },
+      { id: 'n28', date: '16/11/2026', time: '04:21:17 ET', order: 'BUY', qty: 2.0, price: 145.0, fee: 1.58 },
+      { id: 'n29', date: '20/11/2026', time: '10:36:45 ET', order: 'BUY', qty: 12.0, price: 120.0, fee: 3.14 },
+      { id: 'n30', date: '20/11/2026', time: '13:13:31 ET', order: 'BUY', qty: 2.0, price: 135.0, fee: 1.57 },
+      { id: 'n31', date: '25/11/2026', time: '05:59:59 ET', order: 'BUY', qty: 2.0, price: 147.5, fee: 1.57 },
+      { id: 'n32', date: '25/11/2026', time: '06:02:30 ET', order: 'BUY', qty: 2.0, price: 145.0, fee: 1.57 },
+      { id: 'n33', date: '4/12/2026', time: '00:24:49 ET', order: 'BUY', qty: 2.0, price: 143.0, fee: 1.57 },
+      { id: 'n34', date: '4/12/2026', time: '09:17:09 ET', order: 'BUY', qty: 2.0, price: 139.77, fee: 1.56 },
+      { id: 'n35', date: '7/12/2026', time: '11:52:45 ET', order: 'BUY', qty: 2.0, price: 125.0, fee: 1.56 },
+      { id: 'n36', date: '7/12/2026', time: '11:52:55 ET', order: 'BUY', qty: 2.0, price: 130.0, fee: 1.56 },
+      { id: 'n37', date: '16/12/2026', time: '09:35:27 ET', order: 'SELL', qty: 4.0, price: 125.0, fee: 1.88 },
+      { id: 'n38', date: '16/12/2026', time: '12:22:44 ET', order: 'SELL', qty: 12.0, price: 120.5, fee: 3.16 },
+      { id: 'n39', date: '16/12/2026', time: '21:47:56 ET', order: 'SELL', qty: 2.0, price: 130.0, fee: 1.57 }
+    ];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            orders = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      orders = SAMPLE_ORDERS.map(o => ({ ...o }));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      } catch (e) {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-slate-900 text-white';
+      el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg flex items-center gap-2 ${colorClass}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Copy failed — please select manually', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function fmtNum(val, decimals = 4) {
+      if (!isFinite(val)) return '0';
+      return Number(val).toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function fmtCurrency(val) {
+      if (!isFinite(val)) return '$0.00';
+      const sign = val < 0 ? '-' : '';
+      return sign + '$' + Math.abs(val).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function calcOrderRow(o, withFees = includeFees) {
+      const f = withFees ? o.fee : 0;
+      const spent = o.order === 'BUY' ? (o.qty * o.price) + f : 0;
+      const received = o.order === 'SELL' ? (o.qty * o.price) - f : 0;
+      return { spent, received };
+    }
+
+    function computeMetrics(withFees = includeFees) {
+      let bought = 0;
+      let sold = 0;
+      let buyCount = 0;
+      let sellCount = 0;
+      let totalSpent = 0;
+      let totalReceived = 0;
+      let totalFees = 0;
+
+      const timeline = [];
+      let runBought = 0;
+      let runSold = 0;
+      let runSpent = 0;
+      let runReceived = 0;
+
+      orders.forEach((o, idx) => {
+        const { spent, received } = calcOrderRow(o, withFees);
+        totalFees += o.fee;
+        if (o.order === 'BUY') {
+          bought += o.qty;
+          buyCount += 1;
+          totalSpent += spent;
+          runBought += o.qty;
+          runSpent += spent;
+        } else {
+          sold += o.qty;
+          sellCount += 1;
+          totalReceived += received;
+          runSold += o.qty;
+          runReceived += received;
+        }
+        const runNet = runBought - runSold;
+        const runAvg = runNet > 0.000001 ? (runSpent - runReceived) / runNet : 0;
+        timeline.push({
+          label: `#${idx + 1} (${o.date})`,
+          netShares: Number(runNet.toFixed(4)),
+          avgPrice: Number(runAvg.toFixed(2))
+        });
+      });
+
+      const net = bought - sold;
+      const netCash = totalSpent - totalReceived;
+      const avgPrice = net > 0.000001 ? netCash / net : 0;
+      const buyAvg = bought > 0.000001 ? totalSpent / bought : 0;
+
+      return {
+        bought, sold, net, buyCount, sellCount,
+        totalSpent, totalReceived, netCash, totalFees,
+        avgPrice, buyAvg, timeline
+      };
+    }
+
+    function updateSimulator(m) {
+      const priceInput = document.getElementById('sim-price');
+      const fxInput = document.getElementById('sim-fx');
+      const valEl = document.getElementById('sim-value');
+      const pnlEl = document.getElementById('sim-pnl');
+      const pnlMyrEl = document.getElementById('sim-pnl-myr');
+      const p = parseFloat(priceInput.value);
+      const fx = parseFloat(fxInput.value) || 4.18;
+
+      if (!isFinite(p) || p <= 0 || m.net <= 0.000001) {
+        valEl.textContent = '—';
+        pnlEl.textContent = '—';
+        pnlMyrEl.textContent = '—';
+        pnlEl.className = 'text-sm font-bold text-slate-900 tabular-nums';
+        pnlMyrEl.className = 'text-sm font-bold text-slate-900 tabular-nums';
+        return;
+      }
+
+      const marketVal = m.net * p;
+      const pnl = marketVal - m.netCash;
+      const pnlMyr = pnl * fx;
+      const pct = m.netCash > 0 ? (pnl / m.netCash) * 100 : 0;
+      const colorCls = pnl >= 0 ? 'text-emerald-600' : 'text-rose-600';
+
+      valEl.textContent = fmtCurrency(marketVal);
+      const prefix = pnl >= 0 ? '+' : '';
+      pnlEl.textContent = `${prefix}${fmtCurrency(pnl)} (${prefix}${pct.toFixed(2)}%)`;
+      pnlEl.className = `text-sm font-bold tabular-nums ${colorCls}`;
+
+      const myrSign = pnlMyr < 0 ? '-' : '+';
+      pnlMyrEl.textContent = `${myrSign}RM ${Math.abs(pnlMyr).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      pnlMyrEl.className = `text-sm font-bold tabular-nums ${colorCls}`;
+    }
+
+    function renderCharts(m) {
+      const ctxTime = document.getElementById('chart-timeline').getContext('2d');
+      const ctxCash = document.getElementById('chart-cashflow').getContext('2d');
+
+      if (timelineChart) timelineChart.destroy();
+      if (cashflowChart) cashflowChart.destroy();
+
+      const labels = m.timeline.length ? m.timeline.map(t => t.label) : ['No orders yet'];
+      const avgData = m.timeline.length ? m.timeline.map(t => t.avgPrice) : [0];
+      const netData = m.timeline.length ? m.timeline.map(t => t.netShares) : [0];
+
+      timelineChart = new Chart(ctxTime, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Breakeven Avg Price ($)',
+              data: avgData,
+              borderColor: '#76b900',
+              backgroundColor: 'rgba(118, 185, 0, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: true,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Net Shares',
+              data: netData,
+              borderColor: '#0f172a',
+              borderDash: [5, 4],
+              borderWidth: 2,
+              tension: 0.2,
+              fill: false,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            y: {
+              type: 'linear',
+              position: 'left',
+              title: { display: true, text: 'Avg Price ($)', font: { size: 11 } },
+              grid: { color: '#f1f5f9' }
+            },
+            y1: {
+              type: 'linear',
+              position: 'right',
+              title: { display: true, text: 'Net Shares', font: { size: 11 } },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+
+      cashflowChart = new Chart(ctxCash, {
+        type: 'bar',
+        data: {
+          labels: ['Spent', 'Received', 'Net In', 'Fees'],
+          datasets: [{
+            label: 'USD ($)',
+            data: [
+              Number(m.totalSpent.toFixed(2)),
+              Number(m.totalReceived.toFixed(2)),
+              Number(Math.max(0, m.netCash).toFixed(2)),
+              Number(m.totalFees.toFixed(2))
+            ],
+            backgroundColor: ['#0f172a', '#10b981', '#76b900', '#f59e0b'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { font: { size: 11 } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function render() {
+      const m = computeMetrics();
+
+      document.getElementById('kpi-bought').textContent = fmtNum(m.bought, 4);
+      document.getElementById('kpi-bought-count').textContent = `${m.buyCount} buy order${m.buyCount === 1 ? '' : 's'}`;
+      document.getElementById('kpi-sold').textContent = fmtNum(m.sold, 4);
+      document.getElementById('kpi-sold-count').textContent = `${m.sellCount} sell order${m.sellCount === 1 ? '' : 's'}`;
+      document.getElementById('kpi-net').textContent = fmtNum(m.net, 4);
+      document.getElementById('kpi-avg').textContent = fmtCurrency(m.avgPrice);
+      document.getElementById('kpi-buy-avg').textContent = `Buy avg: ${fmtCurrency(m.buyAvg)}`;
+      document.getElementById('kpi-net-cash').textContent = fmtCurrency(m.netCash);
+      document.getElementById('kpi-fees').textContent = `Fees paid: ${fmtCurrency(m.totalFees)}`;
+
+      updateSimulator(m);
+      updateScenarios(m);
+      updateAllocation(m);
+      renderCharts(m);
+
+      const tbody = document.getElementById('ledger-body');
+      const filtered = orders
+        .map((o, i) => ({ ...o, num: i + 1 }))
+        .filter(o => filterType === 'ALL' || o.order === filterType);
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="py-10 px-4 text-center text-slate-400">
+              <div class="text-sm font-medium text-slate-600">No orders loaded yet</div>
+              <div class="text-xs mt-1">Send your screenshots in chat, add an order above, or click <strong>Load Sample</strong> to preview.</div>
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = filtered.map(o => {
+          const { spent, received } = calcOrderRow(o);
+          const badge = o.order === 'BUY'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-rose-50 text-rose-700 border-rose-200';
+          return `
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <td class="py-3 px-4 text-slate-500 font-medium tabular-nums">${o.num}</td>
+              <td class="py-3 px-4 font-medium text-slate-800 tabular-nums">${o.date}</td>
+              <td class="py-3 px-4">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${badge}">${o.order}</span>
+              </td>
+              <td class="py-3 px-4 text-right font-medium text-slate-800 tabular-nums">${fmtNum(o.qty, 4)}</td>
+              <td class="py-3 px-4 text-right text-slate-700 tabular-nums">${fmtCurrency(o.price)}</td>
+              <td class="py-3 px-4 text-right text-slate-500 tabular-nums">${fmtCurrency(o.fee)}</td>
+              <td class="py-3 px-4 text-right font-semibold text-rose-600 tabular-nums">${spent > 0 ? fmtCurrency(spent) : '—'}</td>
+              <td class="py-3 px-4 text-right font-semibold text-emerald-600 tabular-nums">${received > 0 ? fmtCurrency(received) : '—'}</td>
+              <td class="py-3 px-4 text-center">
+                <button class="delete-row-btn text-slate-400 hover:text-rose-600 p-1 rounded-lg transition-colors" data-id="${o.id}" title="Delete order">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function orderSignature(o) {
+      return `${o.date.trim()}|${(o.time || '').trim()}|${o.order.toUpperCase()}|${Number(o.qty).toFixed(4)}|${Number(o.price).toFixed(4)}|${Number(o.fee).toFixed(2)}`;
+    }
+
+    function exportTSV() {
+      if (orders.length === 0) {
+        showToast('No orders to copy yet', 'error');
+        return;
+      }
+      const lines = orders.map(o => {
+        return [
+          o.date,
+          o.order,
+          o.qty,
+          Number.isInteger(o.price * 100) ? Number(o.price).toFixed(2) : Number(o.price).toFixed(4),
+          Number(o.fee).toFixed(2)
+        ].join('\t');
+      });
+      copyText(lines.join('\n'), `Copied ${orders.length} rows (Date to Broker Fee) — paste straight into Excel cell B5`);
+    }
+
+    function switchTab(tabName) {
+      ['dashboard', 'scenarios', 'allocation', 'formulas', 'import'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        btn.classList.toggle('active', t === tabName);
+        if (t !== tabName) {
+          btn.classList.add('text-slate-600');
+        } else {
+          btn.classList.remove('text-slate-600');
+        }
+      });
+      const target = document.getElementById(`view-${tabName}`);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('order-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const date = document.getElementById('input-date').value.trim();
+      const order = document.getElementById('input-order').value;
+      const qty = parseFloat(document.getElementById('input-qty').value);
+      const price = parseFloat(document.getElementById('input-price').value);
+      const fee = parseFloat(document.getElementById('input-fee').value) || 0;
+
+      if (!date || !isFinite(qty) || qty <= 0 || !isFinite(price) || price < 0) {
+        showToast('Please enter valid order details', 'error');
+        return;
+      }
+
+      orders.push({
+        id: 'o_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date, order, qty, price, fee
+      });
+      saveState();
+      render();
+      e.target.reset();
+      document.getElementById('input-fee').value = '0';
+      showToast(`Added ${order} order for ${fmtNum(qty, 4)} NVDA`);
+    });
+
+    document.getElementById('ledger-body').addEventListener('click', e => {
+      const btn = e.target.closest('.delete-row-btn');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      orders = orders.filter(o => o.id !== id);
+      saveState();
+      render();
+      showToast('Order removed');
+    });
+
+    document.getElementById('filter-type').addEventListener('change', e => {
+      filterType = e.target.value;
+      render();
+    });
+
+    document.getElementById('sim-price').addEventListener('input', () => {
+      updateSimulator(computeMetrics());
+    });
+    document.getElementById('sim-fx').addEventListener('input', () => {
+      updateSimulator(computeMetrics());
+    });
+
+    document.getElementById('btn-copy-excel').addEventListener('click', exportTSV);
+    document.getElementById('btn-copy-excel-top').addEventListener('click', exportTSV);
+
+    document.getElementById('btn-load-sample').addEventListener('click', () => {
+      orders = SAMPLE_ORDERS.map(o => ({ ...o }));
+      saveState();
+      render();
+      showToast('Reset to your 39 verified NVDA orders');
+    });
+
+    document.getElementById('btn-dedupe').addEventListener('click', () => {
+      const seen = new Set();
+      const before = orders.length;
+      orders = orders.filter(o => {
+        const sig = orderSignature(o);
+        if (seen.has(sig)) return false;
+        seen.add(sig);
+        return true;
+      });
+      const removed = before - orders.length;
+      saveState();
+      render();
+      showToast(removed > 0 ? `Removed ${removed} duplicate order(s)` : 'No duplicates found');
+    });
+
+    // Clear modal
+    const modal = document.getElementById('clear-modal');
+    document.getElementById('btn-clear-all').addEventListener('click', () => {
+      if (orders.length === 0) return;
+      modal.classList.remove('hidden');
+    });
+    document.getElementById('modal-cancel').addEventListener('click', () => modal.classList.add('hidden'));
+    document.getElementById('modal-confirm').addEventListener('click', () => {
+      orders = [];
+      saveState();
+      render();
+      modal.classList.add('hidden');
+      showToast('Cleared all orders');
+    });
+
+    // Copy formula buttons
+    document.querySelectorAll('.copy-formula-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        copyText(btn.dataset.formula, 'Formula copied to clipboard');
+      });
+    });
+
+    // Bulk import
+    document.getElementById('btn-bulk-clear').addEventListener('click', () => {
+      document.getElementById('bulk-input').value = '';
+    });
+
+    document.getElementById('btn-bulk-import').addEventListener('click', () => {
+      const text = document.getElementById('bulk-input').value.trim();
+      if (!text) {
+        showToast('Paste at least one order row first', 'error');
+        return;
+      }
+      const dedupe = document.getElementById('bulk-dedupe').checked;
+      const seen = new Set(orders.map(orderSignature));
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      let added = 0;
+      let skipped = 0;
+
+      lines.forEach(line => {
+        const parts = line.includes('\t')
+          ? line.split('\t').map(s => s.trim())
+          : line.split(',').map(s => s.trim());
+
+        if (parts.length < 4) return;
+        // Support optional leading Number column
+        let offset = 0;
+        if (/^\d+$/.test(parts[0]) && parts.length >= 5 && /BUY|SELL/i.test(parts[2])) {
+          offset = 1;
+        }
+        const date = parts[offset];
+        const order = (parts[offset + 1] || '').toUpperCase();
+        const qty = parseFloat((parts[offset + 2] || '').replace(/[^0-9.\-]/g, ''));
+        const price = parseFloat((parts[offset + 3] || '').replace(/[^0-9.\-]/g, ''));
+        const fee = parseFloat((parts[offset + 4] || '0').replace(/[^0-9.\-]/g, '')) || 0;
+
+        if (!date || (order !== 'BUY' && order !== 'SELL') || !isFinite(qty) || qty <= 0 || !isFinite(price)) {
+          return;
+        }
+
+        const row = {
+          id: 'imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          date, order, qty, price, fee
+        };
+        const sig = orderSignature(row);
+        if (dedupe && seen.has(sig)) {
+          skipped += 1;
+          return;
+        }
+        seen.add(sig);
+        orders.push(row);
+        added += 1;
+      });
+
+      saveState();
+      render();
+      switchTab('dashboard');
+      showToast(`Imported ${added} order(s)${skipped ? ` (${skipped} duplicate skipped)` : ''}`);
+    });
+
+    function updateScenarios(m) {
+      const netShares = m.net;
+      const netCash = m.netCash;
+      const avg = m.avgPrice;
+      const fx = parseFloat(document.getElementById('sim-fx').value) || 4.18;
+
+      // Fee drag per share readout
+      const mWithFees = computeMetrics(true);
+      const mNoFees = computeMetrics(false);
+      const feeDragPerShare = netShares > 0.000001 ? (mWithFees.avgPrice - mNoFees.avgPrice) : 0;
+      document.getElementById('sc-fee-per-share').textContent = `${fmtCurrency(feeDragPerShare)} / sh`;
+
+      // Breakeven button label
+      const beBtn = document.getElementById('btn-preset-breakeven');
+      beBtn.textContent = `Breakeven (${fmtCurrency(avg)})`;
+      beBtn.dataset.price = avg.toFixed(2);
+
+      // 3. Stress-Test Slider
+      const sp = parseFloat(document.getElementById('sc-stress-slider').value) || 0;
+      document.getElementById('sc-stress-price-label').textContent = fmtCurrency(sp);
+      document.getElementById('sc-stress-fx-label').textContent = fx.toFixed(2);
+      const sVal = netShares * sp;
+      const sPnl = sVal - netCash;
+      const sPnlMyr = sPnl * fx;
+      const sPct = netCash > 0.000001 ? (sPnl / netCash) * 100 : 0;
+      const sColor = sPnl >= 0 ? 'text-emerald-600' : 'text-rose-600';
+
+      document.getElementById('sc-stress-val').textContent = fmtCurrency(sVal);
+      const sSign = sPnl >= 0 ? '+' : '';
+      const sEl = document.getElementById('sc-stress-pnl-usd');
+      sEl.textContent = `${sSign}${fmtCurrency(sPnl)}`;
+      sEl.className = `mt-1 text-base font-bold tabular-nums ${sColor}`;
+
+      const smSign = sPnlMyr >= 0 ? '+' : '-';
+      const smEl = document.getElementById('sc-stress-pnl-myr');
+      smEl.textContent = `${smSign}RM ${Math.abs(sPnlMyr).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      smEl.className = `mt-1 text-base font-bold tabular-nums ${sColor}`;
+
+      const spEl = document.getElementById('sc-stress-pct');
+      spEl.textContent = `${sSign}${sPct.toFixed(2)}%`;
+      spEl.className = `mt-1 text-base font-bold tabular-nums ${sColor}`;
+
+      // 1. DCA Simulator
+      const bQty = parseFloat(document.getElementById('sc-buy-qty').value) || 0;
+      const bPrice = parseFloat(document.getElementById('sc-buy-price').value) || 0;
+      const bFee = includeFees ? (parseFloat(document.getElementById('sc-buy-fee').value) || 0) : 0;
+      const addCost = bQty * bPrice + bFee;
+      const dcaShares = netShares + bQty;
+      const dcaAvg = dcaShares > 0.000001 ? (netCash + addCost) / dcaShares : 0;
+      const dcaDelta = dcaAvg - avg;
+      const rally = bPrice > 0.000001 ? ((dcaAvg - bPrice) / bPrice) * 100 : 0;
+
+      document.getElementById('sc-dca-new-avg').textContent = fmtCurrency(dcaAvg);
+      const dDeltaEl = document.getElementById('sc-dca-delta');
+      dDeltaEl.textContent = `${dcaDelta <= 0 ? '' : '+'}${fmtCurrency(dcaDelta)} vs current`;
+      dDeltaEl.className = `text-[11px] font-semibold tabular-nums ${dcaDelta <= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      document.getElementById('sc-dca-new-shares').textContent = fmtNum(dcaShares, 4);
+      document.getElementById('sc-dca-cost').textContent = `Outlay: ${fmtCurrency(addCost)} (RM ${(addCost * fx).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })})`;
+      document.getElementById('sc-dca-rally').textContent = `${rally >= 0 ? '+' : ''}${rally.toFixed(2)}%`;
+
+      // Reverse calculator
+      const tAvg = parseFloat(document.getElementById('sc-target-avg').value) || 0;
+      const tBuy = parseFloat(document.getElementById('sc-target-buy-price').value) || 0;
+      const revEl = document.getElementById('sc-reverse-result');
+      if (tAvg > tBuy && avg > tAvg && netShares > 0) {
+        const reqShares = (netCash - tAvg * netShares) / (tAvg - tBuy);
+        const reqCost = reqShares * tBuy;
+        revEl.innerHTML = `You need to buy <strong>${reqShares.toFixed(2)} shares</strong> at ${fmtCurrency(tBuy)} (approx. <strong>${fmtCurrency(reqCost)}</strong> / RM ${(reqCost * fx).toLocaleString('en-US', { maximumFractionDigits: 0 })}) to lower your breakeven to <strong>${fmtCurrency(tAvg)}</strong>.`;
+      } else if (tAvg <= tBuy) {
+        revEl.textContent = `Target breakeven (${fmtCurrency(tAvg)}) must be above your buy price (${fmtCurrency(tBuy)}).`;
+      } else {
+        revEl.textContent = `Your breakeven (${fmtCurrency(avg)}) is already at or below ${fmtCurrency(tAvg)}.`;
+      }
+
+      // 2. Partial Trim Tester
+      const sQty = Math.min(parseFloat(document.getElementById('sc-sell-qty').value) || 0, netShares);
+      const sPrice = parseFloat(document.getElementById('sc-sell-price').value) || 0;
+      const sFee = includeFees ? (parseFloat(document.getElementById('sc-sell-fee').value) || 0) : 0;
+      const freedUsd = Math.max(0, sQty * sPrice - sFee);
+      const remShares = netShares - sQty;
+      const remAvg = remShares > 0.000001 ? (netCash - freedUsd) / remShares : 0;
+      const trimDelta = remAvg - avg;
+
+      document.getElementById('sc-trim-cash-usd').textContent = fmtCurrency(freedUsd);
+      document.getElementById('sc-trim-cash-myr').textContent = `RM ${(freedUsd * fx).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('sc-trim-rem-shares').textContent = fmtNum(remShares, 4);
+      document.getElementById('sc-trim-new-avg').textContent = remShares > 0.000001 ? fmtCurrency(remAvg) : 'Closed';
+      const tDeltaEl = document.getElementById('sc-trim-delta');
+      if (remShares > 0.000001) {
+        tDeltaEl.textContent = `${trimDelta >= 0 ? '+' : ''}${fmtCurrency(trimDelta)} vs current`;
+        tDeltaEl.className = `text-[11px] font-semibold tabular-nums ${trimDelta <= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      } else {
+        tDeltaEl.textContent = '';
+      }
+
+      // 4. Order Sizing Comparison
+      const sizeP = parseFloat(document.getElementById('sc-size-price').value) || 130;
+      const val2 = sizeP * 2;
+      const fee2 = 1.56;
+      const pct2 = val2 > 0 ? (fee2 / val2) * 100 : 0;
+
+      const val10 = sizeP * 10;
+      const fee10 = 3.14;
+      const pct10 = val10 > 0 ? (fee10 / val10) * 100 : 0;
+
+      const savings = (fee2 * 5) - fee10;
+      document.getElementById('sc-size-2-pct').textContent = `${pct2.toFixed(2)}%`;
+      document.getElementById('sc-size-2-note').textContent = `$1.56 on ${fmtCurrency(val2)} order`;
+      document.getElementById('sc-size-10-pct').textContent = `${pct10.toFixed(2)}%`;
+      document.getElementById('sc-size-10-note').textContent = `$3.14 on ${fmtCurrency(val10)} order`;
+      document.getElementById('sc-size-savings').textContent = fmtCurrency(savings);
+    }
+
+    // Scenario event listeners
+    document.getElementById('sc-include-fees').addEventListener('change', e => {
+      includeFees = e.target.checked;
+      render();
+      showToast(includeFees ? 'Broker fees included' : 'Showing ex-fee cost basis');
+    });
+
+    ['sc-stress-slider', 'sc-buy-qty', 'sc-buy-price', 'sc-buy-fee', 'sc-target-avg', 'sc-target-buy-price', 'sc-sell-qty', 'sc-sell-price', 'sc-sell-fee', 'sc-size-price'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => updateScenarios(computeMetrics()));
+    });
+
+    document.querySelectorAll('.price-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('sc-stress-slider').value = btn.dataset.price;
+        updateScenarios(computeMetrics());
+      });
+    });
+
+    document.getElementById('btn-preset-breakeven').addEventListener('click', e => {
+      const m = computeMetrics();
+      document.getElementById('sc-stress-slider').value = m.avgPrice.toFixed(2);
+      updateScenarios(m);
+    });
+
+    document.querySelectorAll('.fx-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const fx = btn.dataset.fx;
+        document.getElementById('sim-fx').value = fx;
+        document.querySelectorAll('.fx-preset-btn').forEach(b => {
+          const active = b.dataset.fx === fx;
+          b.classList.toggle('border-nvda-500', active);
+          b.classList.toggle('bg-nvda-50', active);
+          b.classList.toggle('text-nvda-700', active);
+          b.classList.toggle('border-slate-200', !active);
+          b.classList.toggle('text-slate-700', !active);
+        });
+        const m = computeMetrics();
+        updateSimulator(m);
+        updateScenarios(m);
+      });
+    });
+
+    function updateAllocation(m) {
+      const cap = Math.max(100, parseFloat(document.getElementById('al-capital').value) || 18000);
+      const targetAvg = Math.max(1, parseFloat(document.getElementById('al-target-avg').value) || 150);
+      const trimPrice = Math.max(0.01, parseFloat(document.getElementById('al-trim-price').value) || 150);
+      const curPrice = parseFloat(document.getElementById('sim-price').value) || 130.21;
+      const fx = parseFloat(document.getElementById('sim-fx').value) || 4.18;
+
+      const cap20 = cap * 0.20;
+      const cap10 = cap * 0.10;
+      const intrinsic = targetAvg / 0.80;
+
+      document.getElementById('al-cap-20').textContent = fmtCurrency(cap20);
+      document.getElementById('al-cap-10').textContent = fmtCurrency(cap10);
+      document.getElementById('al-20-dollar').textContent = fmtCurrency(cap20);
+      document.getElementById('al-10-dollar').textContent = fmtCurrency(cap10);
+      document.getElementById('al-intrinsic').textContent = fmtCurrency(intrinsic);
+
+      const beBtn = document.getElementById('btn-trim-be');
+      beBtn.textContent = `BE (${fmtCurrency(m.avgPrice)})`;
+      beBtn.dataset.price = m.avgPrice.toFixed(2);
+
+      // Current allocation
+      const curMktVal = m.net * curPrice;
+      const curMktPct = (curMktVal / cap) * 100;
+      const curCostPct = (m.netCash / cap) * 100;
+
+      document.getElementById('al-cur-mkt-pct').textContent = `${curMktPct.toFixed(2)}% (${fmtCurrency(curMktVal)})`;
+      document.getElementById('al-cur-cost-pct').textContent = `${curCostPct.toFixed(2)}% (${fmtCurrency(m.netCash)})`;
+      document.getElementById('al-bar-mkt').style.width = `${Math.min(100, curMktPct)}%`;
+      document.getElementById('al-bar-cost').style.width = `${Math.min(100, curCostPct)}%`;
+
+      const overEl = document.getElementById('al-overweight-badge');
+      const diff10 = curMktPct - 10;
+      overEl.textContent = diff10 > 0
+        ? `+${diff10.toFixed(1)}% above 10% ideal`
+        : `${Math.abs(diff10).toFixed(1)}% below 10% ideal`;
+      overEl.className = `font-bold ${diff10 > 0 ? 'text-rose-600' : 'text-emerald-600'}`;
+
+      // Helper for target card
+      function fillCard(prefix, targetDollar) {
+        const holdSh = targetDollar / trimPrice;
+        const sellSh = Math.max(0, m.net - holdSh);
+        const cashFreed = sellSh * trimPrice;
+        const remSh = m.net - sellSh;
+        const remBe = remSh > 0.000001 ? (m.netCash - cashFreed) / remSh : 0;
+
+        document.getElementById(`${prefix}-sell`).textContent = `${sellSh.toFixed(2)} sh`;
+        document.getElementById(`${prefix}-hold`).textContent = `Keep ${remSh.toFixed(2)} sh`;
+        document.getElementById(`${prefix}-cash`).textContent = fmtCurrency(cashFreed);
+        document.getElementById(`${prefix}-cash-myr`).textContent = `RM ${(cashFreed * fx).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+        const beEl = document.getElementById(`${prefix}-rem-be`);
+        if (remSh > 0.000001) {
+          beEl.textContent = remBe <= 0 ? 'Free-roll (<= $0!)' : fmtCurrency(remBe);
+          beEl.className = `text-sm font-bold tabular-nums ${remBe <= targetAvg ? 'text-emerald-600' : 'text-rose-600'}`;
+        } else {
+          beEl.textContent = 'Closed';
+          beEl.className = 'text-sm font-bold text-slate-500';
+        }
+      }
+
+      fillCard('al-20', cap20);
+      fillCard('al-10', cap10);
+
+      // Optimal Bounce Price Solver for 10% allocation + goal remaining breakeven
+      const solverText = document.getElementById('al-solver-text');
+      const solverPriceEl = document.getElementById('al-solver-price');
+      const b = m.netCash + cap10;
+      const c = targetAvg * cap10;
+      const disc = b * b - 4 * m.net * c;
+      if (m.net > 0 && disc >= 0) {
+        const reqP = (b + Math.sqrt(disc)) / (2 * m.net);
+        const holdH = cap10 / reqP;
+        const sellS = m.net - holdH;
+        if (sellS > 0) {
+          solverPriceEl.textContent = fmtCurrency(reqP);
+          solverText.innerHTML = `To trim down to <strong>10% (${fmtCurrency(cap10)})</strong> in one move and keep your remaining <strong>${holdH.toFixed(2)} shares</strong> at a <strong>${fmtCurrency(targetAvg)} breakeven</strong>, sell <strong>${sellS.toFixed(2)} shares</strong> at <strong>${fmtCurrency(reqP)}</strong> (frees ${fmtCurrency(sellS * reqP)}).`;
+        } else {
+          solverPriceEl.textContent = 'Ready';
+          solverText.textContent = 'Your position is already below 10% allocation.';
+        }
+      } else {
+        solverPriceEl.textContent = 'N/A';
+        solverText.textContent = 'Adjust capital or target breakeven to compute a valid exit price.';
+      }
+    }
+
+    ['al-capital', 'al-target-avg', 'al-trim-price'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => updateAllocation(computeMetrics()));
+    });
+
+    document.querySelectorAll('.trim-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('al-trim-price').value = btn.dataset.price;
+        updateAllocation(computeMetrics());
+      });
+    });
+
+    document.getElementById('btn-trim-be').addEventListener('click', () => {
+      const m = computeMetrics();
+      document.getElementById('al-trim-price').value = m.avgPrice.toFixed(2);
+      updateAllocation(m);
+    });
+
+    // Also keep Allocation updated when price or FX changes in top bar
+    document.getElementById('sim-price').addEventListener('input', () => updateAllocation(computeMetrics()));
+    document.getElementById('sim-fx').addEventListener('input', () => updateAllocation(computeMetrics()));
+
+    // Init
+    loadState();
+    render();
+  </script>
+</body>
+</html>
